@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>요고해바 NFC 관리판</title>
+<link rel="icon" href="assets/logo_t.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --paper: #FBFAFD;
+    --ink:   #2E2A3F;
+    --muted: #6E6880;
+    --line:  #E7E3F0;
+    --yo:    #9B87E0;
+    --go:    #7FC4E8;
+    --hae:   #E8B92E;
+    --ba:    #F08FB4;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard",
+                 "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 20px 80px; }
+
+  header { margin-bottom: 30px; }
+  .eyebrow {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--ba); margin: 0 0 8px;
+  }
+  h1 { font-size: 27px; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .lede { color: var(--muted); font-size: 14.5px; margin: 0; max-width: 60ch; }
+
+  .base {
+    margin: 22px 0 34px; padding: 14px 16px; border: 1px solid var(--line);
+    border-radius: 12px; background: #fff;
+    font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted); word-break: break-all;
+  }
+  .base strong { color: var(--ink); font-weight: 600; }
+
+  h2 {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--muted);
+    margin: 34px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
+  }
+
+  .card {
+    display: grid; grid-template-columns: 92px 1fr; gap: 18px;
+    align-items: start; background: #fff; border: 1px solid var(--line);
+    border-radius: 14px; padding: 16px; margin-bottom: 12px;
+  }
+  .qr { width: 92px; height: 92px; display: grid; place-items: center; }
+  .qr img, .qr canvas { width: 92px !important; height: 92px !important; }
+
+  .row { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; align-self: center; }
+  .char { font-size: 17px; font-weight: 700; }
+  .kr { font-size: 13px; color: var(--muted); }
+
+  .path {
+    font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--muted); margin: 6px 0 0; word-break: break-all;
+  }
+  .dest {
+    font-size: 13px; margin: 8px 0 0; word-break: break-all;
+  }
+  .dest a { color: var(--ink); }
+  .note { font-size: 12.5px; color: var(--muted); margin: 5px 0 0; }
+  .unset { color: #C2410C; font-weight: 600; }
+
+  .btns { display: flex; gap: 8px; margin-top: 11px; flex-wrap: wrap; }
+  button, .btn {
+    font: inherit; font-size: 12.5px; font-weight: 600;
+    padding: 7px 13px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    text-decoration: none; display: inline-block;
+  }
+  button:hover, .btn:hover { background: #F4F1FA; }
+  button:focus-visible, .btn:focus-visible { outline: 2px solid var(--yo); outline-offset: 2px; }
+
+  .empty { padding: 26px; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); }
+
+  @media (max-width: 560px) {
+    .card { grid-template-columns: 68px 1fr; gap: 14px; }
+    .qr, .qr img, .qr canvas { width: 68px !important; height: 68px !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Characterize</p>
+    <h1>요고해바 NFC 관리판</h1>
+    <p class="lede">
+      칩에 넣을 주소와 QR을 여기서 확인합니다. 목적지를 바꾸려면
+      <code>links.json</code> 한 파일만 고치면 됩니다 — 칩은 다시 만들지 않아도 됩니다.
+    </p>
+  </header>
+
+  <div class="base">
+    이 사이트 주소: <strong id="base">…</strong>
+  </div>
+
+  <h2>상품용 — 소비자가 받는 인형</h2>
+  <div id="product"></div>
+
+  <h2>바이어용 — SPP 상담 샘플</h2>
+  <div id="buyer"></div>
+
+</div>
+
+<script>
+(function () {
+  var BASE = location.href.replace(/admin\/.*$/, "");
+  if (BASE.slice(-1) !== "/") BASE += "/";
+  document.getElementById("base").textContent = BASE;
+
+  var GROUPS = [
+    { el: "product", keys: ["yo", "go", "hae", "ba"],
+      path: function (k) { return k + "/"; } },
+    { el: "buyer",   keys: ["b-yo", "b-go", "b-hae", "b-ba"],
+      path: function (k) { return "b/" + k.slice(2) + "/"; } }
+  ];
+
+  var COLOR = { yo: "var(--yo)", go: "var(--go)", hae: "var(--hae)", ba: "var(--ba)" };
+  var PLACEHOLDER = "tiktok.com/@my_characterize";
+
+  function card(key, link, url) {
+    var base = key.replace(/^b-/, "");
+    var el = document.createElement("div");
+    el.className = "card";
+
+    var qr = document.createElement("div");
+    qr.className = "qr";
+    el.appendChild(qr);
+
+    var body = document.createElement("div");
+    var unset = (link.url || "").indexOf(PLACEHOLDER) !== -1;
+
+    body.innerHTML =
+      '<div class="row">' +
+        '<span class="dot" style="background:' + COLOR[base] + '"></span>' +
+        '<span class="char">' + link.name + '</span>' +
+        '<span class="kr">' + link.korean + '</span>' +
+      '</div>' +
+      '<p class="path">' + url + '</p>' +
+      '<p class="dest">→ ' + (unset
+          ? '<span class="unset">아직 설정 안 됨</span>'
+          : '<a href="' + link.url + '" target="_blank" rel="noopener">' + link.url + '</a>') + '</p>' +
+      (link.note ? '<p class="note">' + link.note + '</p>' : '');
+
+    var btns = document.createElement("div");
+    btns.className = "btns";
+
+    var copy = document.createElement("button");
+    copy.textContent = "주소 복사";
+    copy.onclick = function () {
+      navigator.clipboard.writeText(url).then(function () {
+        copy.textContent = "복사됨";
+        setTimeout(function () { copy.textContent = "주소 복사"; }, 1400);
+      });
+    };
+    btns.appendChild(copy);
+
+    var test = document.createElement("a");
+    test.className = "btn";
+    test.href = url + "?stay=1";
+    test.target = "_blank";
+    test.rel = "noopener";
+    test.textContent = "미리보기";
+    btns.appendChild(test);
+
+    body.appendChild(btns);
+    el.appendChild(body);
+
+    new QRCode(qr, { text: url, width: 184, height: 184, correctLevel: QRCode.CorrectLevel.M });
+    return el;
+  }
+
+  fetch("../links.json", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (cfg) {
+      GROUPS.forEach(function (g) {
+        var host = document.getElementById(g.el);
+        g.keys.forEach(function (k) {
+          if (!cfg[k]) return;
+          host.appendChild(card(k, cfg[k], BASE + g.path(k)));
+        });
+      });
+    })
+    .catch(function () {
+      document.getElementById("product").innerHTML =
+        '<div class="empty">links.json 을 읽지 못했습니다. 이 페이지는 웹 서버에서 열어야 동작합니다 ' +
+        '(GitHub Pages 주소로 접속하거나, 로컬에서는 <code>python3 -m http.server</code> 로 실행하세요).</div>';
+    });
+})();
+</script>
+</body>
+</html>
